@@ -19,32 +19,30 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
 
       - name: Find project folder
         run: |
           PROJECT_DIR=$(dirname "$(find . -name gradlew -type f | head -n 1)")
           if [ -z "$PROJECT_DIR" ]; then
-            echo "Gradle wrapper not found!"
+            echo "ERROR: Gradle wrapper not found!"
             exit 1
           fi
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project folder: $PROJECT_DIR"
 
       - name: Build mod
+        working-directory: ${{ env.PROJECT_DIR }}
         run: |
           chmod +x ./gradlew
           ./gradlew clean build --no-daemon
-        working-directory: ${{ env.PROJECT_DIR }}
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: CosmeticStudio-1.0.5-JAR
-          path: |
-            **/build/libs/*.jar
+          path: '**/build/libs/*.jar'
           if-no-files-found: error
