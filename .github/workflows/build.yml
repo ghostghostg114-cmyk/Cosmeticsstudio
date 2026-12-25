@@ -9,6 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Download project
         uses: actions/checkout@v4
@@ -24,13 +25,18 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Extract project
+        run: |
+          mkdir project
+          unzip -q "CosmeticStudio-v10-Z-only(1) (1).zip" -d project
+
       - name: Build mod
         run: |
-          cd CosmeticStudio-Fabric-1.21.4
+          cd project/CosmeticStudio-Fabric-1.21.4
           gradle build --no-daemon
 
       - name: Save JAR
         uses: actions/upload-artifact@v4
         with:
           name: CosmeticStudio-JAR
-          path: CosmeticStudio-Fabric-1.21.4/build/libs/*.jar
+          path: project/**/build/libs/*.jar
