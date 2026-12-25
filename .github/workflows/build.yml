@@ -1,10 +1,14 @@
 
-name: Build Cosmetic Studio 1.0.3 HD
+name: Build Cosmetic Studio 1.0.5
 
 on:
-  push:
-    branches: [main, master]
   workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -14,60 +18,33 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 21
+      - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: '21'
+          cache: gradle
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.11.1"
-
-      - name: Extract HD source archive
-        shell: bash
+      - name: Find project folder
         run: |
-          set -euo pipefail
-
-          ARCHIVE="CosmeticStudio-HD-1.0.3(2).zip"
-
-          if [ ! -f "$ARCHIVE" ]; then
-            echo "ERROR: Archive not found: $ARCHIVE"
-            echo "ZIP files in repository:"
-            find . -maxdepth 2 -type f -iname "*.zip"
+          PROJECT_DIR=$(dirname "$(find . -name gradlew -type f | head -n 1)")
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Gradle wrapper not found!"
             exit 1
           fi
-
-          mkdir -p project
-          unzip -q "$ARCHIVE" -d project
-
-          BUILD_FILE="$(find project -type f -name build.gradle -print -quit)"
-
-          if [ -z "$BUILD_FILE" ]; then
-            echo "ERROR: build.gradle not found inside archive"
-            find project -maxdepth 4 -type f | head -100
-            exit 1
-          fi
-
-          PROJECT_DIR="$(dirname "$BUILD_FILE")"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-          echo "Building from: $PROJECT_DIR"
-
-          if [ ! -f "$PROJECT_DIR/gradle.properties" ]; then
-            echo "ERROR: gradle.properties not found"
-            exit 1
-          fi
-
-          cat "$PROJECT_DIR/gradle.properties"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          echo "Project folder: $PROJECT_DIR"
 
       - name: Build mod
-        run: gradle -p "$PROJECT_DIR" clean build --no-daemon
+        run: |
+          chmod +x ./gradlew
+          ./gradlew clean build --no-daemon
+        working-directory: ${{ env.PROJECT_DIR }}
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: CosmeticStudio-1.0.3-HD-JAR
-          path: project/**/build/libs/*.jar
+          name: CosmeticStudio-1.0.5-JAR
+          path: |
+            **/build/libs/*.jar
           if-no-files-found: error
