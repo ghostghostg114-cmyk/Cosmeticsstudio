@@ -1,17 +1,15 @@
-
-name: Build Cosmetic Studio
+name: Build Cosmetic Studio 1.0.2
 
 on:
-  workflow_dispatch:
   push:
     branches: [main, master]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Download project
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Java 21
@@ -20,23 +18,32 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Install Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
 
-      - name: Extract project
+      - name: Extract the exact 1.0.2 source archive
+        shell: bash
         run: |
-          mkdir project
-          unzip -q "CosmeticStudio-v10-Z-only(1) (1).zip" -d project
+          set -euo pipefail
+          ARCHIVE="CosmeticStudio-v10-Z-only-1.0.2.zip"
+          test -f "$ARCHIVE" || { echo "Missing source archive: $ARCHIVE"; exit 1; }
+          mkdir -p project
+          unzip -q "$ARCHIVE" -d project
+          BUILD_FILE="$(find project -type f -name build.gradle -print -quit)"
+          test -n "$BUILD_FILE" || { echo "build.gradle was not found inside the archive"; exit 1; }
+          PROJECT_DIR="$(dirname "$BUILD_FILE")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Building from $PROJECT_DIR"
+          grep '^mod_version=' "$PROJECT_DIR/gradle.properties"
 
       - name: Build mod
-        run: |
-          cd project/CosmeticStudio-Fabric-1.21.4
-          gradle build --no-daemon
+        run: gradle -p "$PROJECT_DIR" clean build --no-daemon
 
-      - name: Save JAR
+      - name: Upload uniquely named JAR
         uses: actions/upload-artifact@v4
         with:
-          name: CosmeticStudio-JAR
-          path: project/**/build/libs/*.jar
+          name: CosmeticStudio-1.0.2-JAR
+          path: project/**/build/libs/cosmetic-studio-1.0.2.jar
+          if-no-files-found: error
