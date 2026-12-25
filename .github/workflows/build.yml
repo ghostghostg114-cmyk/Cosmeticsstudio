@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Download project files
         uses: actions/checkout@v4
 
       - name: Setup Java 21
@@ -24,21 +24,37 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Find project folder
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Prepare project
+        shell: bash
         run: |
-          PROJECT_DIR=$(dirname "$(find . -name gradlew -type f | head -n 1)")
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: Gradle wrapper not found!"
+          set -e
+          mkdir -p project
+
+          ZIP_FILE=$(find . -maxdepth 2 -name 'CosmeticStudio-HD-1.0.5-PvP-Visuals.zip' -print -quit)
+
+          if [ -n "$ZIP_FILE" ]; then
+            unzip -q "$ZIP_FILE" -d project
+            BUILD_FILE=$(find project -name build.gradle -type f -print -quit)
+          else
+            BUILD_FILE=$(find . -name build.gradle -not -path './.gradle/*' -type f -print -quit)
+          fi
+
+          if [ -z "$BUILD_FILE" ]; then
+            echo "ERROR: build.gradle not found"
             exit 1
           fi
+
+          PROJECT_DIR=$(dirname "$BUILD_FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project folder: $PROJECT_DIR"
+          echo "Project found: $PROJECT_DIR"
 
       - name: Build mod
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: |
-          chmod +x ./gradlew
-          ./gradlew clean build --no-daemon
+        run: gradle -p "$PROJECT_DIR" clean build --no-daemon
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
